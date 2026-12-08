@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a060c" />
+  <title>UMBRA SANGUINIS — Crónicas del Vampiro</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="game-root" class="game-root">
+    <!-- Main 2D Canvas -->
+    <canvas id="game-canvas" aria-label="UMBRA SANGUINIS Viewport"></canvas>
+
+    <!-- Gothic HUD Overlay -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="vampire-crest" title="Vampiro Antiguo">
+          <div class="crest-eye left"></div>
+          <div class="crest-eye right"></div>
+          <span class="crest-lvl" id="hud-level">NV 1</span>
+        </div>
+
+        <div class="bars-cluster">
+          <div class="stat-bar hp-bar">
+            <span class="bar-label">VITALIDAD</span>
+            <div class="bar-track">
+              <div class="bar-fill" id="bar-hp" style="width: 100%"></div>
+            </div>
+            <span class="bar-value" id="val-hp">100 / 100</span>
+          </div>
+
+          <div class="stat-bar blood-bar">
+            <span class="bar-label">SANGRE</span>
+            <div class="bar-track">
+              <div class="bar-fill" id="bar-blood" style="width: 100%"></div>
+            </div>
+            <span class="bar-value" id="val-blood">100 / 100</span>
+          </div>
+
+          <div class="stat-bar shadow-bar">
+            <span class="bar-label">SOMBRA</span>
+            <div class="bar-track">
+              <div class="bar-fill" id="bar-shadow" style="width: 100%"></div>
+            </div>
+            <span class="bar-value" id="val-shadow">100 / 100</span>
+          </div>
+
+          <div class="hud-range-readout" id="hud-range-readout">
+            Espada Nocturna • Alcance: 340px • XP 0/100
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stage-banner">
+          <span class="stage-subtitle">CRÓNICAS DEL VAMPIRO</span>
+          <span class="stage-title" id="hud-stage-name">ACTO I: DEFENSA DE LA TIERRA</span>
+        </div>
+
+        <!-- Boss Health Bar -->
+        <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
+          <div class="boss-name" id="boss-name">DALKI — SEÑOR ESCAMADO</div>
+          <div class="boss-track">
+            <div class="boss-fill" id="boss-hp-fill" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="crystal-counter" title="Cristales de Sangre">
+          <span class="crystal-gem"></span>
+          <span id="hud-crystals">0</span>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-switch-weapon" class="hud-btn" type="button" title="Cambiar Arma / Arco (Q)">
+            <span>🏹</span>
+          </button>
+          <button id="btn-open-shop" class="hud-btn" type="button" title="Tienda e Inventario (B)">
+            <span>🛒</span>
+          </button>
+          <button id="btn-toggle-touch" class="hud-btn" type="button" title="Mostrar/Ocultar controles táctiles">
+            <span>🎮</span>
+          </button>
+          <button id="btn-toggle-audio" class="hud-btn" type="button" title="Silenciar/Activar audio">
+            <span>🔊</span>
+          </button>
+          <button id="btn-toggle-debug" class="hud-btn" type="button" title="Mostrar telemetría (F3)">
+            <span>⚙️</span>
+          </button>
+          <button id="btn-pause" class="hud-btn" type="button" title="Pausar (ESC / P)">
+            <span>⏸</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Player State & Debug Telemetry Pill -->
+    <div id="debug-panel" class="debug-panel hidden">
+      <div>FPS: <span id="dbg-fps">60</span></div>
+      <div>Estado: <span id="dbg-state">idle</span></div>
+      <div>Pos: <span id="dbg-pos">0, 0</span></div>
+      <div>Vel: <span id="dbg-vel">0, 0</span></div>
+      <div>Suelo: <span id="dbg-ground">true</span></div>
+      <div>Input: <span id="dbg-input">keyboard</span></div>
+    </div>
+
+    <!-- Mobile Touch Controls (DLS-Style 360° Joystick + Action Cluster) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
+      <div id="joystick-zone" class="joystick-zone">
+        <div id="joystick-base" class="joystick-base">
+          <div class="joystick-ring"></div>
+          <div class="joystick-crosshair"></div>
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="action-pad">
+        <div class="action-row secondary-row">
+          <button class="action-btn btn-small" data-action="switchWeapon" type="button" title="Cambiar Arma / Arco (Q)">
+            <span class="btn-glyph">🏹</span>
+            <span class="btn-tag">ARMA</span>
+          </button>
+          <button class="action-btn btn-small" data-action="shop" type="button" title="Tienda (B)">
+            <span class="btn-glyph">🛒</span>
+            <span class="btn-tag">TIENDA</span>
+          </button>
+          <button class="action-btn btn-small" data-action="summon" type="button" title="Invocar (N)">
+            <span class="btn-glyph">🐉</span>
+            <span class="btn-tag">INVOC</span>
+          </button>
+          <button class="action-btn btn-small" data-action="mount" type="button" title="Montar (M)">
+            <span class="btn-glyph">🐎</span>
+            <span class="btn-tag">MONT</span>
+          </button>
+          <button class="action-btn btn-small" data-action="charm" type="button" title="Encanto/Absorber (I)">
+            <span class="btn-glyph">🩸</span>
+            <span class="btn-tag">ABSORB</span>
+          </button>
+          <button class="action-btn btn-small" data-action="transform" type="button" title="Transformación (T)">
+            <span class="btn-glyph">✦</span>
+            <span class="btn-tag">TRANS</span>
+          </button>
+          <button class="action-btn btn-small" data-action="wings" type="button" title="Alas (O)">
+            <span class="btn-glyph">🦅</span>
+            <span class="btn-tag">ALAS</span>
+          </button>
+          <button class="action-btn btn-small" data-action="defend" type="button" title="Defensa (U)">
+            <span class="btn-glyph">🛡</span>
+            <span class="btn-tag">DEF</span>
+          </button>
+        </div>
+        <div class="action-row primary-row">
+          <button class="action-btn btn-skill" data-action="shadow" type="button" title="Sombra (L)">
+            <span class="btn-glyph">🌑</span>
+            <span class="btn-tag">SOMBRA</span>
+          </button>
+          <button class="action-btn btn-shoot" data-action="shoot" type="button" title="Disparo (K)">
+            <span class="btn-glyph">🏹</span>
+            <span class="btn-tag">DISP</span>
+          </button>
+          <button class="action-btn btn-melee" data-action="melee" type="button" title="Ataque / Ráfaga (J)">
+            <span class="btn-glyph">⚔</span>
+            <span class="btn-tag">ATACAR</span>
+          </button>
+          <button class="action-btn btn-jump" data-action="jump" type="button" title="Saltar (W / Espacio)">
+            <span class="btn-glyph">▲</span>
+            <span class="btn-tag">SALTAR</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Screen Overlay -->
+    <section id="title-screen" class="overlay-screen">
+      <div class="title-card">
+        <div class="title-emblem">
+          <span class="emblem-wing left"></span>
+          <span class="emblem-core"></span>
+          <span class="emblem-wing right"></span>
+        </div>
+        <p class="title-overline">CRÓNICAS DEL VAMPIRO</p>
+        <h1 class="game-title">UMBRA SANGUINIS</h1>
+        <p class="title-tagline">
+          Combate con espadas, lanzas y arcos; desata ráfagas de sangre, domos de sombra, alas, monturas y transformaciones contra Dalki, Thanatos y Primum Mortus.
+        </p>
+
+        <div class="title-actions">
+          <button id="btn-start-game" class="primary-cta" type="button">COMENZAR CRÓNICA</button>
+          <button id="btn-show-controls" class="secondary-cta" type="button">CONTROLES</button>
+        </div>
+
+        <div class="phase-badge">
+          J: Combo/Ráfaga • K: Proyectil • L: Sombra • I: Absorber • U: Defensa • O: Alas • T: Transformar • B: Tienda • N/M: Invocar/Montar
+        </div>
+      </div>
+    </section>
+
+    <!-- Shop & Inventory Modal -->
+    <section id="shop-screen" class="overlay-screen hidden">
+      <div class="modal-card shop-modal">
+        <div class="shop-header">
+          <div>
+            <h2 class="modal-title" style="margin-bottom:4px;">TIENDA E INVENTARIO</h2>
+            <p class="shop-stats-summary" id="shop-stats-summary">NV 1 • Alcance Proyectil: 340px</p>
+          </div>
+          <div class="shop-header-right">
+            <div class="crystal-counter">
+              <span class="crystal-gem"></span>
+              <span id="shop-crystals">0</span>
+            </div>
+            <button id="btn-close-shop" class="secondary-cta" type="button" style="padding:8px 16px;">CERRAR (B)</button>
+          </div>
+        </div>
+
+        <div class="shop-tabs">
+          <button class="shop-tab active" data-tab="weapons" type="button">Armas</button>
+          <button class="shop-tab" data-tab="arrows" type="button">Flechas</button>
+          <button class="shop-tab" data-tab="armors" type="button">Armaduras</button>
+          <button class="shop-tab" data-tab="skills" type="button">Habilidades &amp; Monturas</button>
+          <button class="shop-tab" data-tab="styles" type="button">Estilos</button>
+          <button class="shop-tab" data-tab="acts" type="button">Actos / Jefes</button>
+        </div>
+
+        <div id="shop-items-grid" class="shop-items-grid"></div>
+      </div>
+    </section>
+
+    <!-- Pause & Controls Modal -->
+    <section id="pause-screen" class="overlay-screen hidden">
+      <div class="modal-card">
+        <h2 class="modal-title" id="modal-heading">CRÓNICA EN PAUSA</h2>
+
+        <div class="controls-grid">
+          <div class="controls-col">
+            <h3>Teclado (PC)</h3>
+            <ul>
+              <li><kbd>A</kbd> / <kbd>D</kbd> — Caminar • <kbd>Shift</kbd> — Correr</li>
+              <li><kbd>W</kbd> / <kbd>Espacio</kbd> — Saltar / Volar hacia arriba con Alas</li>
+              <li><kbd>S</kbd> — Agacharse / Descender en vuelo / Bajar plataforma</li>
+              <li><kbd>Q</kbd> — Cambiar Arma (Espada / Arco y Flechas)</li>
+              <li><kbd>J</kbd> — Combo Cuerpo a Cuerpo + Ráfaga de Sangre</li>
+              <li><kbd>K</kbd> — Disparo de Proyectil / Flecha (alcance escala por nivel)</li>
+              <li><kbd>L</kbd> — Habilidad de Sombra (Manto + Domo + Portales)</li>
+              <li><kbd>I</kbd> — Encanto Vampírico y Absorción de Sangre</li>
+              <li><kbd>U</kbd> — Defensa con Escudo • <kbd>O</kbd> — Desplegar Alas</li>
+              <li><kbd>T</kbd> — Transformación Vampírica / Arcangélica</li>
+              <li><kbd>B</kbd> — Tienda e Inventario • <kbd>N</kbd> Invocar • <kbd>M</kbd> Montar</li>
+            </ul>
+          </div>
+          <div class="controls-col">
+            <h3>Móvil (Estilo DLS) &amp; Mando</h3>
+            <ul>
+              <li><strong>Joystick 360° (Izq.):</strong> Desplazamiento analógico (caminar/correr), apuntado en diagonal y descenso.</li>
+              <li><strong>Botones (Der.):</strong> Saltar, Atacar, Disparar, Sombra, Defensa, Alas, Transformación, Absorber, Invocar, Montar y Tienda.</li>
+              <li><strong>Jefes:</strong> Dalki se fortalece con golpes normales; usa Ráfagas, Sombra o Transformación para romper su Núcleo Vital.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-resume-game" class="primary-cta" type="button">CONTINUAR</button>
+          <button id="btn-respawn" class="secondary-cta" type="button">REINICIAR POSICIÓN</button>
+          <button id="btn-modal-touch" class="secondary-cta" type="button">ALTERNAR JOYSTICK TÁCTIL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameover-screen" class="overlay-screen hidden">
+      <div class="modal-card gameover-card">
+        <p class="title-overline" style="color:#ff4d79;">HAS CAÍDO EN LA OSCURIDAD</p>
+        <h2 class="game-title" style="color:#ff2e55; margin-bottom:10px;">GAME OVER</h2>
+        <p id="gameover-reason" class="title-tagline" style="margin-bottom:16px;">
+          Tu vitalidad fue consumida en combate.
+        </p>
+        <div id="gameover-stats" class="result-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-retry-act" class="primary-cta" type="button">REINTENTAR ACTO</button>
+          <button id="btn-gameover-title" class="secondary-cta" type="button">MENÚ PRINCIPAL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Victory / End of Game Congratulations Overlay -->
+    <section id="victory-screen" class="overlay-screen hidden">
+      <div class="modal-card victory-card">
+        <p id="victory-overline" class="title-overline" style="color:#fbbf24;">¡VICTORIA GLORIOSA!</p>
+        <h2 id="victory-heading" class="game-title" style="color:#fde047; margin-bottom:10px;">¡FELICITACIONES!</h2>
+        <p id="victory-message" class="title-tagline" style="margin-bottom:16px;">
+          Has superado el Acto I y derrotado al Señor Escamado.
+        </p>
+        <div id="victory-stats" class="result-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-next-act" class="primary-cta" type="button">CONTINUAR AL SIGUIENTE ACTO</button>
+          <button id="btn-victory-replay" class="secondary-cta" type="button">REJUGAR DESDE ACTO I</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modular Architecture Scripts -->
+  <script defer src="src/core/config.js"></script>
+  <script defer src="src/core/events.js"></script>
+  <script defer src="src/core/storage.js"></script>
+  <script defer src="src/core/input.js"></script>
+  <script defer src="src/core/camera.js"></script>
+  <script defer src="src/data/catalog.js"></script>
+  <script defer src="src/audio/audioManager.js"></script>
+  <script defer src="src/fx/particles.js"></script>
+  <script defer src="src/systems/combat.js"></script>
+  <script defer src="src/entities/pickups.js"></script>
+  <script defer src="src/entities/entity.js"></script>
+  <script defer src="src/entities/enemies.js"></script>
+  <script defer src="src/entities/mounts.js"></script>
+  <script defer src="src/world/stage.js"></script>
+  <script defer src="src/entities/playerRenderer.js"></script>
+  <script defer src="src/entities/player.js"></script>
+  <script defer src="src/ui/touchControls.js"></script>
+  <script defer src="src/ui/hud.js"></script>
+  <script defer src="src/ui/shopUI.js"></script>
+  <script defer src="src/ui/pauseMenu.js"></script>
+  <script defer src="src/core/engine.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+</html>
